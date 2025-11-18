@@ -1,0 +1,465 @@
+Backend API requirements for full frontend integration
+=====================================================
+
+Goal: **Every visible piece of data in the UI must come from the backend**, not from
+hard-coded values or random generators. This document lists:
+- All endpoints the frontend already uses, with the **exact fields** it depends on.
+- Additional endpoints / fields that are **missing today** and are still mocked.
+
+If the backend contract matches this file, the frontend can be fully driven by the
+UOCC backend.
+
+-------------------------------------------------------------------------------
+1. Authentication & User Profile
+-------------------------------------------------------------------------------
+
+Frontend usage:
+- `src/features/auth/authSlice.js`
+- `src/pages/Login.jsx`
+- `src/pages/Register.jsx`
+- `src/pages/Settings.jsx`
+
+### 1.1 POST /api/auth/register
+Used when a user signs up.
+
+**Request body (JSON)**
+- `name: string` – full name to display in UI (e.g. on Dashboard header).
+- `email: string` – used for login.
+- `password: string`
+- `role: string` – e.g. `"operator"`, `"admin"`. Frontend shows this in the header.
+
+**Response (JSON)** – the frontend expects at least:
+- `success: boolean` – optional but recommended.
+- `message: string` – human‑readable status (shown in toasts if present).
+- `token: string` – JWT used for Authorization header and auth state.
+- `user: object`:
+  - `id: string | number`
+  - `name: string` – used as `user.name` across the app.
+  - `email: string`
+  - `role: string` – first/primary role.
+
+Any extra fields are ignored by the current UI.
+
+### 1.2 POST /api/auth/login
+Used from the login form.
+
+**Request body (JSON)**
+- `email: string`
+- `password: string`
+
+**Response (JSON)** – same shape as `register` for consistency:
+- `success: boolean`
+- `message: string`
+- `token: string`
+- `user: { id, name, email, role }`
+
+### 1.3 GET /api/users/me
+Used in Settings and for general profile info.
+
+**Response (JSON)**
+- `success: boolean`
+- `data` (preferred) **or** root‑level fields; frontend supports both via:
+  - `name` **or** `username` – displayed as profile username.
+  - `email`
+- Optional:
+  - `id` – if you plan to extend profile features later.
+
+Recommended response:
+```json
+{
+  "success": true,
+  "data": {
+    "id": 1,
+    "name": "Operator One",
+    "email": "operator@uocc.com",
+    "role": "operator"
+  }
+}
+```
+
+### 1.4 PATCH /api/users/me
+Used from Settings → Profile to update email.
+
+**Request body (JSON)**
+- `email: string`
+
+**Response (JSON)**
+- `success: boolean`
+- `message: string`
+- Optional: updated `data` object with `name`, `email`.
+
+### 1.5 POST /api/auth/change-password
+Used from Settings → Security.
+
+**Request body (JSON)**
+- `oldPassword: string`
+- `newPassword: string`
+
+**Response (JSON)**
+- `success: boolean`
+- `message: string` – shown in UI on success/error.
+
+-------------------------------------------------------------------------------
+2. Incidents
+-------------------------------------------------------------------------------
+
+Frontend usage:
+- `src/pages/Incidents.jsx`
+- `src/components/IncidentTable.jsx`
+- `src/components/IncidentDialog.jsx`
+- `src/pages/IncidentDetail.jsx`
+- `src/pages/Map.jsx`
+- `src/pages/Dashboard.jsx`
+- `src/pages/Alerts.jsx` (alerts are a view on incidents)
+- `src/pages/Analytics.jsx` (counts, type/severity distributions)
+
+### 2.1 GET /api/incidents
+Used heavily for lists, dashboards, map, analytics.
+
+**Required response shape**
+Top level may be `{ success, data: [...] }` or just `[...]`.
+Each incident object MUST include:
+- `id: string | number`
+- `title?: string` – short title; if absent, frontend falls back to `description`.
+- `description: string`
+- `status: string` – one of `"active" | "investigating" | "resolved" | "closed"`
+- `severity: string` – one of `"low" | "medium" | "high" | "critical"`
+- `type: string` – e.g. `"traffic"`, `"infrastructure"`, etc.
+- `location: {
+    lat: number,
+    lng: number,
+    address: string
+  }`
+- `reportedAt: ISO-8601 string` – datetime the incident was reported.
+- `resolvedAt?: ISO-8601 string | null`
+- `assignedTo?: string | null`
+- `tags?: string[]`
+
+Anything missing from the above currently gets defaulted on the client; filling
+these fields in the backend will remove the need for defaults.
+
+### 2.2 GET /api/incidents/{id}
+Used on the Incident Detail page.
+
+Same fields as above for a single incident object.
+
+### 2.3 POST /api/incidents
+Used by `IncidentDialog` when creating a new incident.
+
+**Request body (JSON)**
+- `title: string` – short summary.
+- `description: string`
+- `status: string` – initial status, usually `"active"`.
+- `severity: string` – `"low" | "medium" | "high" | "critical"`.
+- `type: string` – e.g. `"infrastructure"`.
+- `location: { lat, lng, address }`.
+- `assignedTo?: string`
+- `tags?: string[]`
+
+**Response (JSON)**
+- Same shape as GET by ID (including generated `id`, `reportedAt`).
+
+### 2.4 PATCH /api/incidents/{id}
+Used for editing incidents (status/severity/location/description).
+
+**Request body (JSON)** – subset of fields from POST:
+- Any of: `title`, `description`, `status`, `severity`, `type`, `location`,
+  `assignedTo`, `tags`, `resolvedAt`.
+
+**Response (JSON)**
+- Updated incident object.
+
+### 2.5 DELETE /api/incidents/{id}
+Used to delete incidents (and indirectly alerts).
+
+**Response (JSON)**
+- `success: boolean`
+- `message: string`
+
+-------------------------------------------------------------------------------
+3. Sensors
+-------------------------------------------------------------------------------
+
+Frontend usage:
+- `src/pages/Sensors.jsx`
+- `src/components/SensorDialog.jsx`
+- `src/pages/Map.jsx`
+- `src/pages/Dashboard.jsx` (online sensors count)
+
+### 3.1 GET /api/sensors
+**Required fields per sensor**
+- `id: string | number`
+- `name: string`
+- `type: string` – `"air_quality" | "traffic" | "noise" | "water" | "weather" | ...`
+- `status: string` – `"online" | "offline" | "maintenance" | "ok" | ...`
+- `location: {
+    lat: number,
+    lng: number,
+    address: string
+  }`
+- Either:
+  - `lastReading: { value: number, unit: string, timestamp: ISO string }`, or
+  - `value: number` and `lastUpdated: ISO string`.
+
+### 3.2 GET /api/sensors/{id}
+Same fields as list, for detail usage.
+
+### 3.3 POST /api/sensors
+Used by `SensorDialog` to create a sensor.
+
+**Request body (JSON)**
+- `name: string`
+- `type: string`
+- `status: string`
+- `location: { lat, lng, address }`
+- `lastReading: { value, unit, timestamp }`
+
+**Response (JSON)**
+- Created sensor, with generated `id`.
+
+### 3.4 PATCH /api/sensors/{id}
+Used to update sensor status/value.
+
+**Request body**
+- Any of: `name`, `type`, `status`, `location`, `lastReading`.
+
+### 3.5 DELETE /api/sensors/{id}
+Used to delete sensors; response: `{ success, message }`.
+
+### 3.6 GET /api/stats/online-sensors-count
+Used in Dashboard KPI card.
+
+**Required response**
+- Either: `{ success, data: 42 }`
+- Or: `{ success, count: 42 }`
+
+Frontend reads: `data.data` → `data.count` → root number in that order.
+
+-------------------------------------------------------------------------------
+4. Cameras (CCTV)
+-------------------------------------------------------------------------------
+
+Frontend usage:
+- `src/pages/CCTV.jsx`
+- `src/components/CameraDialog.jsx`
+- `src/pages/Map.jsx`
+- `src/pages/Dashboard.jsx` (online cameras count)
+
+### 4.1 GET /api/cameras
+**Required fields per camera**
+- `id: string | number`
+- `name: string`
+- `status: string` – `"online" | "offline" | "maintenance"`
+- `streamUrl: string` – RTSP/HTTP stream URL or empty string.
+- `location: { lat: number, lng: number, address: string }`
+- `lastUpdated: ISO string`
+- Optional: `lastSnapshot: string` (URL to thumbnail).
+
+### 4.2 GET /api/cameras/{id}
+Same fields as list for a single camera.
+
+### 4.3 POST /api/cameras
+Used by `CameraDialog` to create.
+
+**Request body (JSON)**
+- `name: string`
+- `status: string`
+- `streamUrl: string`
+- `location: { lat, lng, address }`
+- `recordingEnabled: boolean`
+
+### 4.4 PATCH /api/cameras/{id}`
+Used to edit camera details; accepts subset of the above fields.
+
+### 4.5 DELETE /api/cameras/{id}`
+Used for deletion; response `{ success, message }`.
+
+### 4.6 GET /api/stats/online-cameras-count
+Used in Dashboard KPI; same pattern as sensors count:
+- `{ success, data: number }` or `{ success, count: number }`.
+
+-------------------------------------------------------------------------------
+5. Statistics & Dashboard
+-------------------------------------------------------------------------------
+
+Frontend usage:
+- `src/pages/Dashboard.jsx`
+- `src/pages/Analytics.jsx`
+
+### 5.1 GET /api/stats/active-incidents-count
+Used for Dashboard Active Incidents KPI if available.
+
+**Required response**
+- `{ success, data: number }` or `{ success, count: number }`.
+
+(Currently the frontend also computes active count from `/api/incidents`.)
+
+### 5.2 GET /api/stats/online-sensors-count`
+(see 3.6).
+
+### 5.3 GET /api/stats/online-cameras-count`
+(see 4.6).
+
+### 5.4 GET /api/stats/dashboard` (RECOMMENDED)
+Single endpoint returning all dashboard KPIs.
+
+**Suggested response:**
+```json
+{
+  "success": true,
+  "data": {
+    "activeIncidents": 12,
+    "onlineSensors": 87,
+    "onlineCameras": 23,
+    "systemHealthPercent": 98.5,
+    "avgResponseTimeMinutes": 18.2,
+    "resolutionRatePercent": 94.2,
+    "performanceScore": 8.7
+  },
+  "message": "Dashboard statistics",
+  "timestamp": "2025-11-17T11:45:00Z"
+}
+```
+
+Frontend bindings:
+- `activeIncidents` → Active Incidents KPI.
+- `onlineSensors` → Online Sensors KPI.
+- `onlineCameras` → CCTV Cameras KPI.
+- `systemHealthPercent` → System Health KPI.
+- `avgResponseTimeMinutes`, `resolutionRatePercent`, `performanceScore` →
+  Analytics KPI card values when wired in.
+
+-------------------------------------------------------------------------------
+6. Analytics
+-------------------------------------------------------------------------------
+
+Frontend usage:
+- `src/pages/Analytics.jsx`
+- `src/components/TimeSeriesChart.jsx`
+- `src/components/KPICard.jsx`
+
+### 6.1 GET /api/analytics/incidents-by-type
+(Already in Postman.)
+
+**Required response fields**
+Either of:
+1) Array of buckets:
+   ```json
+   {
+     "success": true,
+     "data": [
+       { "type": "traffic", "count": 45 },
+       { "type": "infrastructure", "count": 32 }
+     ]
+   }
+   ```
+   Required per item: `type: string`, `count: number`.
+
+2) Object map:
+   ```json
+   {
+     "success": true,
+     "data": {
+       "traffic": 45,
+       "infrastructure": 32
+     }
+   }
+   ```
+   Frontend interprets keys as type and numeric values/count fields as counts.
+
+### 6.2 GET /api/analytics/incidents-by-severity
+(Already in Postman.)
+
+Same patterns as 6.1, but with `severity`/`name` instead of `type`.
+The frontend expects severities like `"critical"`, `"high"`, `"medium"`, `"low"`.
+
+### 6.3 GET /api/analytics/incident-volume-24h (MISSING)
+Used to replace mocked `mockTimeSeriesData` for Incident Volume.
+
+**Required response**
+```json
+{
+  "success": true,
+  "data": [
+    { "timestamp": "2025-11-17T10:00:00Z", "value": 12 },
+    { "timestamp": "2025-11-17T11:00:00Z", "value": 8 }
+  ]
+}
+```
+Fields per point:
+- `timestamp: ISO string`
+- `value: number`
+
+### 6.4 GET /api/analytics/sensor-alerts-24h (MISSING)
+Same shape as 6.3, representing sensor alerts per hour.
+
+### 6.5 GET /api/analytics/response-time-by-day (MISSING)
+Used to replace mocked `responseTimeData` for "Average Response Time by Day".
+
+**Required response**
+```json
+{
+  "success": true,
+  "data": [
+    { "day": "Sun", "avgTimeMinutes": 18 },
+    { "day": "Mon", "avgTimeMinutes": 22 }
+  ]
+}
+```
+Fields:
+- `day: string` (short label – Sun, Mon, ...).
+- `avgTimeMinutes: number`.
+
+### 6.6 Power BI integration (MISSING / OPTIONAL)
+
+`GET /api/integrations/powerbi-config`
+
+**Suggested response**
+```json
+{
+  "success": true,
+  "data": {
+    "embedUrl": "https://app.powerbi.com/...",
+    "reportId": "<GUID>",
+    "tenantId": "<GUID>",
+    "clientId": "<GUID>"
+  }
+}
+```
+
+-------------------------------------------------------------------------------
+7. Miscellaneous / Static configuration
+-------------------------------------------------------------------------------
+
+Some UI copy such as section titles ("Dashboard", "Incidents", "Sensors") and
+static helper texts are currently hard-coded in the frontend. If required, these
+can also be driven from a configuration endpoint, for example:
+
+- `GET /api/ui/labels`
+  - Returns a map of label keys to localized strings.
+
+This is optional; functional data dependencies are already covered above.
+
+-------------------------------------------------------------------------------
+Once all missing endpoints and fields described here are implemented, the
+frontend can be fully wired so that **every visual number, chart, and record
+comes from the backend**, with no remaining mock data.
+
+-------------------------------------------------------------------------------
+Environment context
+-------------------------------------------------------------------------------
+Here is some context about my environment that could be useful:
+{
+  "directory_state": {
+    "pwd": "C:\\Users\\user\\Desktop\\HackthonOld\\Frontend",
+    "home": "C:\\Users\\user"
+  },
+  "operating_system": {
+    "platform": "Windows"
+  },
+  "current_time": "2025-11-17T14:21:38Z",
+  "shell": {
+    "name": "pwsh",
+    "version": "5.1.19041.6456"
+  }
+}

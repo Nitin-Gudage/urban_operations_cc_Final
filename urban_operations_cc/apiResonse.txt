@@ -1,0 +1,545 @@
+API RESPONSE & REQUEST SHAPES
+==============================
+
+0. COMMON RESPONSE WRAPPER
+--------------------------
+
+All successful responses (except ErrorResponse) are wrapped like this:
+
+{
+  "success": true,
+  "message": "Success | Created | Updated | Deleted",
+  "data": { ... },
+  "timestamp": "2025-11-17T11:45:00.123"
+}
+
+Below, shapes are for the `data` field unless otherwise noted.
+
+
+1. AUTHENTICATION & USER PROFILE
+--------------------------------
+
+1.1 POST /api/auth/register
+---------------------------
+
+Request body:
+{
+  "name": "Test User",
+  "email": "test@example.com",
+  "password": "Test@123",
+  "role": "operator"   // "admin" | "operator" | "viewer", optional
+}
+
+Response data:
+{
+  "token": "JWT_STRING",
+  "user": {
+    "id": 1,
+    "name": "Test User",
+    "email": "test@example.com",
+    "role": "operator",
+    "avatar": null
+  }
+}
+
+
+1.2 POST /api/auth/login
+------------------------
+
+Request body:
+{
+  "email": "admin@uocc.com",
+  "password": "Admin@123"
+}
+
+Response data (same as register):
+{
+  "token": "JWT_STRING",
+  "user": {
+    "id": 1,
+    "name": "Admin",
+    "email": "admin@uocc.com",
+    "role": "admin",
+    "avatar": null
+  }
+}
+
+
+1.3 POST /api/auth/change-password
+----------------------------------
+
+Request body:
+{
+  "oldPassword": "Admin@123",
+  "newPassword": "NewAdmin@123"
+}
+
+Response data:
+null
+// Wrapper: { success: true, message: "Updated", data: null, timestamp: ... }
+
+
+1.4 GET /api/users/me
+---------------------
+
+Response data:
+{
+  "id": 1,
+  "name": "Operator One",
+  "email": "operator@uocc.com",
+  "role": "operator",
+  "avatar": null
+}
+
+
+1.5 PATCH /api/users/me
+-----------------------
+
+Request body (any subset):
+{
+  "email": "updated@example.com"
+  // optionally name, password, role, avatar
+}
+
+Response data: same as GET /api/users/me with updated values.
+
+
+2. USERS (ADMIN)
+----------------
+
+2.1 GET /api/users?limit&offset
+-------------------------------
+
+Response data:
+[
+  {
+    "id": 3,
+    "name": "Operator One",
+    "email": "operator@uocc.com",
+    "role": "operator",
+    "avatar": null
+  },
+  {
+    "id": 2,
+    "name": "Viewer",
+    "email": "viewer@uocc.com",
+    "role": "viewer",
+    "avatar": null
+  }
+]
+
+
+2.2 GET /api/users/{id}
+-----------------------
+
+Response data: single user object (same fields as above).
+
+
+2.3 PATCH /api/users/{id}
+-------------------------
+
+Request body (any subset):
+{
+  "name": "Updated Name",
+  "email": "new-email@example.com",
+  "password": "NewPass123",
+  "role": "operator",
+  "avatar": "https://example.com/avatar.png"
+}
+
+Response data: updated user object.
+
+
+2.4 DELETE /api/users/{id}
+--------------------------
+
+Response data:
+{
+  "username": "deleted.user@example.com"
+}
+// Wrapper message: "User deleted"
+
+
+3. INCIDENTS
+------------
+
+3.1 GET /api/incidents
+----------------------
+
+Query params: status, severity, type, limit, offset, sort.
+
+Response data:
+[
+  {
+    "id": 10,
+    "title": "Transformer Explosion",
+    "description": "Explosion near substation causing power outage",
+    "status": "active",          // active | investigating | resolved | closed
+    "severity": "critical",      // low | medium | high | critical
+    "type": "infrastructure",
+    "location": {
+      "lat": 18.5204,
+      "lng": 73.8567,
+      "address": "Kothrud, Pune"
+    },
+    "reportedAt": "2025-11-08T11:00:00",
+    "resolvedAt": null,
+    "assignedTo": "Electrical Department",
+    "tags": ["power", "urgent", "emergency"]
+  }
+]
+
+
+3.2 GET /api/incidents/{id}
+---------------------------
+
+Response data: one incident object (same fields as above).
+
+
+3.3 POST /api/incidents
+-----------------------
+
+Request body:
+{
+  "title": "Transformer Explosion",
+  "description": "Explosion near substation causing power outage",
+  "status": "active",          // optional, defaults to active
+  "severity": "critical",
+  "type": "infrastructure",
+  "location": {
+    "lat": 18.5204,
+    "lng": 73.8567,
+    "address": "Kothrud, Pune"
+  },
+  "assignedTo": "Electrical Department",
+  "tags": ["power", "urgent", "emergency"]
+}
+
+Response data: created incident (same fields as list, with generated id and reportedAt).
+
+
+3.4 PATCH /api/incidents/{id}
+-----------------------------
+
+Request body (any subset):
+{
+  "title": "Updated title",
+  "description": "Updated description",
+  "status": "resolved",
+  "severity": "high",
+  "type": "traffic",
+  "location": {
+    "lat": 18.52,
+    "lng": 73.86,
+    "address": "Updated address"
+  },
+  "resolvedAt": "2025-11-08T12:00:00",
+  "assignedTo": "Responder Team",
+  "tags": ["updated", "tag"]
+}
+
+Response data: updated incident.
+
+
+3.5 DELETE /api/incidents/{id}
+------------------------------
+
+Response data:
+null
+// Wrapper: success true, message "Deleted".
+
+
+4. SENSORS
+----------
+
+4.1 GET /api/sensors
+--------------------
+
+Response data:
+[
+  {
+    "id": 1,
+    "name": "Noise-22",
+    "type": "noise",
+    "status": "online",        // online | offline | maintenance
+    "location": {
+      "lat": 18.55,
+      "lng": 73.88,
+      "address": "Koregaon Park, Pune"
+    },
+    "lastReading": {
+      "value": 65,
+      "unit": "dB",
+      "timestamp": "2025-11-08T10:30:00Z"
+    }
+  }
+]
+
+
+4.2 GET /api/sensors/{id}
+-------------------------
+
+Response data: single sensor object (same fields).
+
+
+4.3 POST /api/sensors
+---------------------
+
+Request body:
+{
+  "name": "Noise-22",
+  "type": "noise",
+  "status": "online",
+  "location": {
+    "lat": 18.55,
+    "lng": 73.88,
+    "address": "Koregaon Park, Pune"
+  },
+  "lastReading": {
+    "value": 65,
+    "unit": "dB",
+    "timestamp": "2025-11-08T10:30:00Z"
+  }
+}
+
+Response data: created sensor (same fields as GET).
+
+
+4.4 PATCH /api/sensors/{id}
+---------------------------
+
+Request body (any subset):
+{
+  "name": "Sensor-Updated",
+  "type": "air_quality",
+  "status": "offline",
+  "location": {
+    "lat": 18.55,
+    "lng": 73.88,
+    "address": "Updated address"
+  },
+  "lastReading": {
+    "value": 92,
+    "unit": "AQI",
+    "timestamp": "2025-11-08T10:30:00Z"
+  }
+}
+
+Response data: updated sensor.
+
+
+4.5 DELETE /api/sensors/{id}
+----------------------------
+
+Response data:
+null
+// Wrapper: success true, message "Deleted".
+
+
+4.6 GET /api/sensors/{sensorId}/readings?limit
+----------------------------------------------
+
+Response data:
+[
+  {
+    "id": 100,
+    "sensorId": 1,
+    "value": 83.5,
+    "timestamp": "2025-11-08T11:30:00",
+    "metadata": {
+      "source": "auto",
+      "calibration": "standard"
+    }
+  }
+]
+
+
+4.7 POST /api/sensors/{sensorId}/readings
+-----------------------------------------
+
+Request body:
+{
+  "value": 83.5,
+  "timestamp": "2025-11-08T11:30:00",
+  "metadata": {
+    "source": "auto",
+    "calibration": "standard"
+  }
+}
+
+Response data: created reading (same shape as in GET readings).
+
+
+5. CAMERAS (CCTV)
+-----------------
+
+5.1 GET /api/cameras
+--------------------
+
+Response data:
+[
+  {
+    "id": 1,
+    "name": "CAM-07",
+    "location": {
+      "lat": 18.52,
+      "lng": 73.85,
+      "address": "Camp, Pune"
+    },
+    "status": "online",       // online | offline | maintenance
+    "streamUrl": "rtsp://city/cam07",
+    "lastSnapshot": "https://.../snapshot.jpg",
+    "recordingEnabled": true,
+    "lastUpdated": "2025-11-08T11:30:00"
+  }
+]
+
+
+5.2 GET /api/cameras/{id}
+-------------------------
+
+Response data: single camera object (same fields as above).
+
+
+5.3 POST /api/cameras
+---------------------
+
+Request body:
+{
+  "name": "CAM-07",
+  "status": "online",
+  "streamUrl": "rtsp://city/cam07",
+  "location": {
+    "lat": 18.52,
+    "lng": 73.85,
+    "address": "Camp, Pune"
+  },
+  "recordingEnabled": true
+}
+
+Response data: created camera (same as GET, with id and timestamps).
+
+
+5.4 PATCH /api/cameras/{id}
+---------------------------
+
+Request body (any subset):
+{
+  "status": "maintenance",
+  "streamUrl": "rtsp://city/newurl",
+  "lastSnapshot": "https://.../new-snapshot.jpg",
+  "recordingEnabled": false
+}
+
+Response data: updated camera.
+
+
+5.5 DELETE /api/cameras/{id}
+----------------------------
+
+Response data:
+null
+// Wrapper: success true, message "Deleted".
+
+
+6. STATISTICS & DASHBOARD
+-------------------------
+
+6.1 GET /api/stats/active-incidents-count
+----------------------------------------
+
+Response data:
+{
+  "count": 12
+}
+
+
+6.2 GET /api/stats/online-sensors-count
+---------------------------------------
+
+Response data:
+{
+  "count": 87
+}
+
+
+6.3 GET /api/stats/online-cameras-count
+---------------------------------------
+
+Response data:
+{
+  "count": 23
+}
+
+
+6.4 GET /api/stats/dashboard
+----------------------------
+
+Response data:
+{
+  "activeIncidents": 12,
+  "onlineSensors": 87,
+  "onlineCameras": 23,
+  "systemHealthPercent": 98.5,
+  "avgResponseTimeMinutes": 18.2,
+  "resolutionRatePercent": 94.2,
+  "performanceScore": 8.7
+}
+
+
+7. ANALYTICS
+------------
+
+7.1 GET /api/analytics/incidents-by-type
+---------------------------------------
+
+Response data:
+[
+  { "type": "traffic", "count": 45 },
+  { "type": "infrastructure", "count": 32 }
+]
+
+
+7.2 GET /api/analytics/incidents-by-severity
+-------------------------------------------
+
+Response data:
+[
+  { "severity": "critical", "count": 10 },
+  { "severity": "high", "count": 20 },
+  { "severity": "medium", "count": 30 },
+  { "severity": "low", "count": 5 }
+]
+
+
+7.3 GET /api/analytics/incident-volume-24h
+-----------------------------------------
+
+Response data:
+[
+  { "timestamp": "2025-11-17T10:00:00", "value": 12 },
+  { "timestamp": "2025-11-17T11:00:00", "value": 8 }
+  // up to 24 hourly buckets
+]
+
+
+7.4 GET /api/analytics/sensor-alerts-24h
+----------------------------------------
+
+Response data:
+[
+  { "timestamp": "2025-11-17T10:00:00", "value": 5 },
+  { "timestamp": "2025-11-17T11:00:00", "value": 7 }
+  // up to 24 hourly buckets
+]
+
+
+7.5 GET /api/analytics/response-time-by-day
+-------------------------------------------
+
+Response data:
+[
+  { "day": "Sun", "avgTimeMinutes": 18.0 },
+  { "day": "Mon", "avgTimeMinutes": 22.0 },
+  { "day": "Tue", "avgTimeMinutes": 20.5 }
+]

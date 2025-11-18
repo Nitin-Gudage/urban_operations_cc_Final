@@ -1,0 +1,84 @@
+Koyeb Deployment Steps for Urban Operations Command Center
+=========================================================
+
+1. Prepare your code
+--------------------
+1. Make sure your repo includes:
+   - Dockerfile at the root (multi-stage: builds frontend + backend).
+   - urban_operations_cc/ (Spring Boot backend)
+   - urban_operations_cc_Frontend/ (React + Vite frontend)
+2. Commit and push everything to GitHub/GitLab/Bitbucket.
+   - Koyeb will build the Docker image directly from this repository.
+
+2. Create a Koyeb account and app
+---------------------------------
+1. Go to https://www.koyeb.com and sign in.
+2. Click "Create App".
+3. Under "Select deployment type", choose:
+   - Deploy from GitHub (or your VCS).
+4. Connect your Git provider and select your repo containing this project.
+
+3. Configure the service build & runtime
+---------------------------------------
+1. Build configuration:
+   - Select "Use Dockerfile" as the build method.
+   - Build context: root of the repo (default).
+   - Dockerfile path: Dockerfile (default).
+2. Port configuration:
+   - Set internal port to 8080 (Spring Boot listens on 8080 and Dockerfile exposes 8080).
+3. Instance type:
+   - Choose a small instance size to start (adjust later as needed).
+
+4. Set environment variables (Aiven MySQL + JWT)
+-----------------------------------------------
+In the Koyeb service configuration, under Environment / Secrets, add:
+
+- DB_URL
+  jdbc:mysql://mysql-database-nitin9689981552-67ce.j.aivencloud.com:18333/defaultdb?ssl-mode=REQUIRED
+
+- DB_USERNAME
+  avnadmin
+
+- DB_PASSWORD
+  YOUR_REAL_DB_PASSWORD (mark this as secret)
+
+- JWT_ISSUER
+  uocc
+
+- JWT_SECRET
+  A_STRONG_RANDOM_SECRET (mark this as secret)
+
+- JWT_EXP_MINUTES
+  60
+
+- SERVER_PORT
+  8080
+
+Do not commit the real password or JWT secret into the repository; keep them only in Koyeb env/secrets.
+
+5. Networking and domain
+------------------------
+1. Keep HTTP enabled; Koyeb will expose a public URL similar to:
+   https://<your-app-name>-<random>.koyeb.app
+2. HTTPS/TLS is handled automatically by Koyeb; no extra config needed.
+3. The frontend calls /api/... from the browser, and the backend runs in the same container on the same origin, so no CORS configuration is required.
+
+6. Deploy
+--------
+1. Click "Deploy" in Koyeb.
+2. Watch the deployment logs:
+   - Stage 1: Node/Vite frontend build.
+   - Stage 2: Maven/Spring Boot backend build.
+   - Stage 3: Spring Boot app starting (Tomcat started on port(s): 8080).
+3. When the service status is Healthy, open the Koyeb URL, for example:
+   https://<your-app-name>-<random>.koyeb.app
+
+7. Common checks / issues
+-------------------------
+- Database connectivity errors:
+  - Verify DB_URL, DB_USERNAME, DB_PASSWORD.
+  - Ensure the Aiven MySQL instance allows connections from Koyeb (public internet or Koyeb IP ranges).
+- JWT/auth issues:
+  - Ensure JWT_SECRET in Koyeb matches the expected value; changing it invalidates existing tokens.
+
+After successful deployment, the React UI will be available at the Koyeb URL root, and API calls to /api/... will be served by the Spring Boot backend.

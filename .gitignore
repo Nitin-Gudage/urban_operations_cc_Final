@@ -1,0 +1,29 @@
+# General
+.DS_Store
+Thumbs.db
+*.log
+
+# IDEs / Editors
+.idea/
+.vscode/
+*.iml
+
+# Node / Frontend
+node_modules/
+urban_operations_cc_Frontend/node_modules/
+urban_operations_cc_Frontend/dist/
+
+# Java / Maven / Spring Boot
+urban_operations_cc/target/
+*.class
+
+# Environment / secrets
+.env
+.env.*
+.env.docker
+
+# OS-specific
+Desktop.ini
+
+# Docker
+*.pid

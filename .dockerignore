@@ -1,0 +1,10 @@
+.git
+.gitignore
+**/.idea
+**/.vscode
+**/target
+**/.env*
+**/node_modules
+**/dist
+**/.DS_Store
+**/Thumbs.db

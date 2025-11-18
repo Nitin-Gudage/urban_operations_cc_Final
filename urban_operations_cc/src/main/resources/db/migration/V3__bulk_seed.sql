@@ -1,0 +1,3 @@
+-- This migration previously contained bulk seed data.
+-- It is now intentionally left empty so that only the minimal, curated
+-- demo data from V2__seed_data.sql is used.

@@ -1,0 +1,23 @@
+Error: Objects are not valid as a React child (found: object with keys {success, message, data, timestamp}). If you meant to render a collection of children, use an array instead.
+    at div
+    at div
+    at div
+    at _c9 (http://localhost:4000/src/components/ui/card.jsx:106:12)
+    at div
+    at _c (http://localhost:4000/src/components/ui/card.jsx:20:11)
+    at KPICard (http://localhost:4000/src/components/KPICard.jsx:21:3)
+    at div
+    at div
+    at div
+    at main
+    at div
+    at AppShell (http://localhost:4000/src/components/AppShell.jsx:19:28)
+    at Dashboard (http://localhost:4000/src/pages/Dashboard.jsx?t=1763379734259:33:20)
+    at PrivateRoute (http://localhost:4000/src/App.jsx?t=1763379734259:30:25)
+    at RenderedRoute (http://localhost:4000/node_modules/.vite/deps/react-router-dom.js?v=d1b9dd05:4088:5)
+    at Routes (http://localhost:4000/node_modules/.vite/deps/react-router-dom.js?v=d1b9dd05:4558:5)
+    at Router (http://localhost:4000/node_modules/.vite/deps/react-router-dom.js?v=d1b9dd05:4501:15)
+    at BrowserRouter (http://localhost:4000/node_modules/.vite/deps/react-router-dom.js?v=d1b9dd05:5247:5)
+    at ErrorBoundary (http://localhost:4000/src/components/ErrorBoundary.jsx:10:5)
+    at App
+    at Provider (http://localhost:4000/node_modules/.vite/deps/react-redux.js?v=d1b9dd05:923:11)

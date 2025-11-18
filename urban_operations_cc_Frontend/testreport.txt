@@ -1,0 +1,131 @@
+Urban Ops Frontend - Test Report
+================================
+Date: 2025-11-18
+Scope: UAT checklist + basic automated checks (build, lint)
+
+1. Automated Checks
+-------------------
+
+1.1 Production Build
+- Command: npm run build
+- Result: PASSED (exit code 0)
+- Notes:
+  - Vite build completed successfully.
+  - Warnings:
+    - Browserslist: caniuse-lite is outdated. Suggested command: npx update-browserslist-db@latest
+    - Chunk size warning: main bundle > 500 kB after minification. This is a performance consideration, not a functional error.
+
+1.2 Linting
+- Command: npm run lint
+- Result: FAILED (exit code 2)
+- Reason:
+  - ESLint configuration file not found.
+  - Message: "ESLint couldn't find a configuration file. To set up a configuration file for this project, please run: npm init @eslint/config"
+- Impact:
+  - Linting could not be executed. Code style / static issues may exist but were not checked.
+- Recommendation:
+  - Add an ESLint config at the project root (e.g. .eslintrc.cjs or .eslintrc.json) and re-run npm run lint.
+
+2. UAT Checklist (Role-based & Feature Flows)
+-------------------------------------------
+NOTE: The following are UAT scenarios derived from the code and APIs. They should be executed manually in the browser to fully validate behavior.
+
+2.1 Authentication
+- Register
+  - Scenario: New user registers with name, email, password, confirmed password and selected role (admin | operator | viewer).
+  - Expected:
+    - Valid data: API /api/auth/register returns success wrapper with data.token + data.user.
+    - Frontend shows "Registration successful! Redirecting to login..." and navigates to /login after a short delay.
+    - No auth token is stored in localStorage from register; user is not considered logged in until login.
+  - Negative:
+    - Mismatching passwords -> inline error.
+    - Short password / username -> inline validation errors.
+
+- Login
+  - Scenario: Login using email + password form.
+  - Expected:
+    - Request body: { "email": "...", "password": "..." }.
+    - On valid credentials: /api/auth/login returns wrapper with data { token, user }.
+    - Token stored under VITE_JWT_STORAGE_KEY (or 'auth_token'), Redux auth state updated, user with role is stored.
+    - User redirected to /dashboard.
+  - Negative:
+    - Invalid credentials -> "Invalid username or password" or API message displayed.
+
+2.2 Routing & Role-based Access
+- Dashboard (/dashboard)
+  - Access: admin, operator, viewer.
+  - Verify:
+    - Sidebar shows Role: Admin / Operator / Viewer with first letter capitalized.
+    - KPI cards are clickable:
+      - Active Incidents -> /incidents
+      - Online Sensors -> /sensors
+      - CCTV Cameras -> /cctv
+      - System Health -> /analytics
+
+- Incidents
+  - /incidents and /incidents/:id
+  - Access: admin, operator, viewer.
+  - Admin:
+    - Sees New Incident button.
+    - Can create, edit, delete incidents.
+  - Operator:
+    - Can view list and details.
+    - Can change status (via IncidentDetail status dropdown) and assign where implemented.
+    - Cannot create or delete (no buttons).
+  - Viewer:
+    - View-only: no create/edit/delete/status controls.
+
+- Sensors (/sensors)
+  - Access: admin, operator, viewer.
+  - Table columns: ID, Type, Status (badge), Value, Last Updated, Status Update, Actions (admin only).
+  - Admin:
+    - Add Sensor button visible.
+    - Actions column: edit/delete.
+    - Status Update column: dropdown to change sensor status (online/offline/maintenance).
+    - On status change, PATCH /api/sensors/{id} is called and list refreshes.
+  - Operator:
+    - No Add Sensor or Actions column.
+    - Status Update dropdown available; status changes propagate via PATCH.
+  - Viewer:
+    - No dropdown; read-only badges.
+
+- CCTV (/cctv)
+  - Access: admin, operator, viewer.
+  - Grid view:
+    - Cards show video (VideoPlayer) + location + status badge.
+    - Admin/operator see status dropdown next to badge; status change triggers PATCH /api/cameras/{id}.
+    - Admin also sees edit/delete buttons; operator and viewer do not.
+  - Table view:
+    - Columns: ID, Name, Location, Status (badge), Last Updated, Status Update, Actions (admin only).
+    - Status Update dropdown behavior mirrors Sensors page roles.
+
+- Analytics (/analytics)
+  - Access: admin, operator, viewer (read-only).
+
+- Settings (/settings)
+  - Access: admin, operator, viewer.
+  - Profile tab:
+    - Shows ID, username, full name, role, email; email editable, others read-only.
+    - Email updates via PATCH /api/users/me with response wrapper message.
+  - Users tab (admin only):
+    - Shows list from GET /api/users.
+    - Each row: ID, Name, Email, Role (dropdown), Save button.
+    - Role change triggers PATCH /api/users/{id} with { role }.
+
+2.3 Session Handling
+- Verify that:
+  - JWT in localStorage is respected on reload; user remains authenticated if token valid.
+  - Expired tokens are detected by axiosClient and cause logout + sessionExpired flag.
+  - PrivateRoute uses Redux + token to gate routes and redirects to /login when unauthenticated.
+
+3. Summary & Recommendations
+----------------------------
+
+- Build: PASS (project compiles for production; only size and Browserslist warnings).
+- Lint: NOT RUN (missing ESLint configuration).
+- UAT: Manual scenarios listed above should be executed in browser by QA/UAT tester.
+
+Recommendations:
+1) Add ESLint configuration and enable npm run lint in CI.
+2) Optionally address large bundle size by code-splitting or manualChunks.
+3) Execute and document the UAT scenarios with real test data (different roles: admin, operator, viewer) and attach screenshots/logs as needed.
